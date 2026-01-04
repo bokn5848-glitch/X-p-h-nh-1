@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Block Puzzle</title>
+
+<style>
+body{
+    background:#0b1445;
+    color:white;
+    text-align:center;
+    font-family:Arial;
+}
+#board{
+    display:grid;
+    grid-template-columns:repeat(10,30px);
+    gap:2px;
+    margin:20px auto;
+    background:#00c8ff;
+    padding:5px;
+    width:max-content;
+}
+.cell{
+    width:30px;
+    height:30px;
+    background:#101a5a;
+}
+#blocks{
+    display:flex;
+    justify-content:center;
+}
+.block{
+    display:grid;
+    gap:2px;
+    margin:10px;
+    touch-action:none;
+}
+.block div{
+    width:30px;
+    height:30px;
+}
+</style>
+</head>
+
+<body>
+
+<h2>🧩 Block Puzzle</h2>
+<p>
+Điểm: <span id="score">0</span> |
+🏆 Cao nhất: <span id="best">0</span>
+</p>
+
+<div id="board"></div>
+<div id="blocks"></div>
+
+<!-- ÂM THANH -->
+<audio id="placeSound" src="https://assets.mixkit.co/sfx/preview/mixkit-game-click-1114.mp3"></audio>
+<audio id="clearSound" src="https://assets.mixkit.co/sfx/preview/mixkit-arcade-score-interface-217.mp3"></audio>
+
+<script>
+const board = document.getElementById("board");
+const blocksDiv = document.getElementById("blocks");
+const scoreEl = document.getElementById("score");
+const bestEl = document.getElementById("best");
+
+let score = 0;
+let bestScore = localStorage.getItem("best") || 0;
+bestEl.innerText = bestScore;
+
+let grid = Array(100).fill(0);
+
+// tạo bàn cờ
+for(let i=0;i<100;i++){
+    const c = document.createElement("div");
+    c.className="cell";
+    board.appendChild(c);
+}
+
+// khối (KHÔNG XOAY)
+const shapes = [
+ [[1,1,1,1]],
+ [[1,1],[1,1]],
+ [[1,1,1],[0,1,0]],
+ [[1],[1],[1],[1]],
+ [[1,1,0],[0,1,1]]
+];
+
+const colors = ["#00ffcc","#ff66ff","#00ff00","#ffaa00","#66ccff"];
+
+function createBlock(){
+    const shape = shapes[Math.floor(Math.random()*shapes.length)];
+    const color = colors[Math.floor(Math.random()*colors.length)];
+
+    const block = document.createElement("div");
+    block.className="block";
+    block.style.gridTemplateColumns=`repeat(${shape[0].length},30px)`;
+
+    shape.flat().forEach(v=>{
+        const d=document.createElement("div");
+        d.style.background = v?color:"transparent";
+        block.appendChild(d);
+    });
+
+    block.dataset.shape = JSON.stringify(shape);
+    block.dataset.color = color;
+
+    enableDrag(block);
+    return block;
+}
+
+function loadBlocks(){
+    blocksDiv.innerHTML="";
+    for(let i=0;i<3;i++){
+        blocksDiv.appendChild(createBlock());
+    }
+}
+
+function enableDrag(block){
+    let sx,sy;
+    block.addEventListener("touchstart",e=>{
+        sx=e.touches[0].clientX;
+        sy=e.touches[0].clientY;
+    });
+
+    block.addEventListener("touchend",e=>{
+        const ex=e.changedTouches[0].clientX;
+        const ey=e.changedTouches[0].clientY;
+        const rect=board.getBoundingClientRect();
+
+        if(ex>rect.left && ex<rect.right && ey>rect.top && ey<rect.bottom){
+            const x=Math.floor((ex-rect.left)/32);
+            const y=Math.floor((ey-rect.top)/32);
+            placeBlock(block,x,y);
+        }
+    });
+}
+
+function placeBlock(block,x,y){
+    const shape=JSON.parse(block.dataset.shape);
+    const color=block.dataset.color;
+
+    // kiểm tra
+    for(let r=0;r<shape.length;r++){
+        for(let c=0;c<shape[r].length;c++){
+            if(shape[r][c]){
+                let idx=(y+r)*10+(x+c);
+                if(idx<0||idx>=100||grid[idx]) return;
+            }
+        }
+    }
+
+    // đặt khối
+    shape.forEach((r,ry)=>{
+        r.forEach((v,cx)=>{
+            if(v){
+                let i=(y+ry)*10+(x+cx);
+                grid[i]=color;
+                board.children[i].style.background=color;
+            }
+        });
+    });
+
+    document.getElementById("placeSound").play();
+    block.remove();
+    clearLines();
+
+    if(blocksDiv.children.length===0) loadBlocks();
+}
+
+function clearLines(){
+    let cleared=false;
+
+    // hàng
+    for(let r=0;r<10;r++){
+        if([...Array(10)].every((_,c)=>grid[r*10+c])){
+            for(let c=0;c<10;c++){
+                grid[r*10+c]=0;
+                board.children[r*10+c].style.background="#101a5a";
+            }
+            score+=10;
+            cleared=true;
+        }
+    }
+
+    // cột
+    for(let c=0;c<10;c++){
+        if([...Array(10)].every((_,r)=>grid[r*10+c])){
+            for(let r=0;r<10;r++){
+                grid[r*10+c]=0;
+                board.children[r*10+c].style.background="#101a5a";
+            }
+            score+=10;
+            cleared=true;
+        }
+    }
+
+    if(cleared){
+        document.getElementById("clearSound").play();
+    }
+
+    scoreEl.innerText=score;
+
+    if(score>bestScore){
+        bestScore=score;
+        localStorage.setItem("best",bestScore);
+        bestEl.innerText=bestScore;
+    }
+}
+
+loadBlocks();
+</script>
+
+</body>
+</html>
